@@ -39,6 +39,8 @@ public sealed class Translator(LingClient ling, HttpMessageHandler? google = nul
 
     public Func<IReadOnlyList<string>> Glossary { get; set; } = () => [];
 
+    public LocalAsr? Asr { get; set; }
+
     static HttpClient MakeHttp(HttpMessageHandler? handler)
     {
         var h = handler is null ? new HttpClient() : new HttpClient(handler);
@@ -52,6 +54,18 @@ public sealed class Translator(LingClient ling, HttpMessageHandler? google = nul
     public async Task<Heard?> Hear(byte[] wav, string target, string? hint, Priority priority = Priority.Translate, CancellationToken cancel = default)
     {
         var seconds = Math.Max(0, wav.Length - 44) / 32000.0;
+        if (Asr is { Enabled: true } asr)
+        {
+            var (text, reported) = await asr.Transcribe(wav, cancel);
+            if (string.IsNullOrWhiteSpace(text)) return null;
+            if (IsNoise(text, seconds)) { Log.Debug("hear: noise dropped"); return null; }
+            var forced = asr.Language.Length > 0 && asr.Language != "auto" ? Languages.Normalize(asr.Language, "") : "";
+            var lang = LocalAsr.MapLanguage(reported);
+            if (lang is null && forced.Length > 0) lang = forced;
+            if (lang is null && hint is not null) { var h = Languages.Normalize(hint, ""); if (h.Length > 0) lang = h; }
+            lang ??= LocalAsr.GuessLanguage(text);
+            return new Heard(lang, text, lang == target ? text : null);
+        }
         var prompt = HearPrompt(target, hint, Glossary());
         var config = ling.Config;
         var reply = await ling.Chat(prompt, HearInstruction(target), priority, maxTokens: HearTokens(seconds), timeout: HearTimeout(config),

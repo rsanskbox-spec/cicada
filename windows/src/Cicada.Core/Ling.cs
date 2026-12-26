@@ -148,6 +148,7 @@ public sealed class LingClient
     public Func<Task<AICheck.ProxyHint>>? ProxyHint { get; set; }
     public AICheck.Reason? SimulateCheck { get; set; }
     public double? SimulateBalance { get; set; }
+    public LocalAsr? Asr { get; set; }
     public event Action? Changed;
 
     public LingClient(AIKey key, HttpMessageHandler? handler = null, Func<AIConfig>? config = null, GateClock? clock = null)
@@ -188,7 +189,7 @@ public sealed class LingClient
     public bool Usable => HasKey && KeyState != KeyState.Invalid;
     public bool Speaks => Usable && Config.HasVoices;
     public bool Clones => Speaks && Config.Provider.Clones;
-    public bool CanHear => Usable && Hears != false && Config.HearModel.Length > 0;
+    public bool CanHear => Usable && Hears != false && (Config.HearModel.Length > 0 || Asr is { Enabled: true });
     readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> noTemplateKwargs = new();
 
     public void KeyChanged()
@@ -207,9 +208,9 @@ public sealed class LingClient
     public string ServiceName => Config.Provider.Id == "custom" ? Strings.L("这个服务") : Config.Name;
     public string ServiceHost => Host(Config.Base);
     public string ServiceLabel => Config.Provider.Id == "custom" && ServiceHost.Length > 0 ? ServiceHost : ServiceName;
-    public string HearHost => Host(Config.HearBase ?? Config.Base);
+    public string HearHost => Asr is { Enabled: true } a && a.Base is { } ab ? Host(ab) : Host(Config.HearBase ?? Config.Base);
     static string Host(string? b) => b is not null && Uri.TryCreate(b, UriKind.Absolute, out var u) ? u.Host : "";
-    public string HearName => Config.HearModel.Length > 0 ? Config.HearModel : ServiceName;
+    public string HearName => Asr is { Enabled: true } a ? a.Model : Config.HearModel.Length > 0 ? Config.HearModel : ServiceName;
 
     public async Task<(KeyState state, double seconds)> Check()
     {
@@ -289,7 +290,30 @@ public sealed class LingClient
         catch (LingException e) { Failed(e, AICheck.StepId.Text); }
         catch (Exception) { r.Fail(AICheck.StepId.Reach, AICheck.Reason.Unreachable); }
         if (c.IsLing || r.Failure is { Step: AICheck.StepId.Reach or AICheck.StepId.Key }) return;
-        if (c.HearModel.Length == 0) r.Fail(AICheck.StepId.Hear, AICheck.Reason.Deaf);
+        var asr = Asr is { Enabled: true } a ? a : null;
+        if (asr is not null)
+        {
+            t = DateTime.UtcNow;
+            try
+            {
+                await asr.Transcribe(Wav.Bytes(new short[8000]));
+                r.Pass(AICheck.StepId.Hear, Since(t));
+            }
+            catch (LingException e) when (e.Failure == LingException.Kind.RateLimited) { r.Busy(AICheck.StepId.Hear); }
+            catch (LingException e)
+            {
+                var why = e.Failure switch
+                {
+                    LingException.Kind.Network or LingException.Kind.Timeout => AICheck.Reason.Unreachable,
+                    LingException.Kind.Http when e.Status >= 500 => AICheck.Reason.ServerError,
+                    LingException.Kind.Http => AICheck.Reason.Deaf,
+                    _ => AICheck.Reason.Deaf,
+                };
+                r.Fail(AICheck.StepId.Hear, why, e.Status == 0 ? null : e.Status);
+            }
+            catch (Exception) { r.Fail(AICheck.StepId.Hear, AICheck.Reason.Unreachable); }
+        }
+        else if (c.HearModel.Length == 0) r.Fail(AICheck.StepId.Hear, AICheck.Reason.Deaf);
         else if (c.HearBase is null) r.Fail(AICheck.StepId.Hear, AICheck.Reason.BadAddress);
         else
         {
@@ -308,7 +332,7 @@ public sealed class LingClient
         var proven = c.Provider.Id == "custom" && r.Translate is not null;
         if (listed is { } ids && c.TextModel.Length > 0 && !proven && r[AICheck.StepId.Text].Kind != AICheck.Kind.Fail && !ids.Contains(c.TextModel))
             r.Fail(AICheck.StepId.Text, AICheck.Reason.NoModel);
-        if (listedHearing is { } hearing && !c.HearElsewhere && c.HearModel.Length > 0 && r[AICheck.StepId.Hear].Kind != AICheck.Kind.Fail && !hearing.Contains(c.HearModel))
+        if (asr is null && listedHearing is { } hearing && !c.HearElsewhere && c.HearModel.Length > 0 && r[AICheck.StepId.Hear].Kind != AICheck.Kind.Fail && !hearing.Contains(c.HearModel))
             r.Fail(AICheck.StepId.Hear, AICheck.Reason.Deaf);
         if (c.Provider.Id == "openrouter") r.Balance = AICheck.BalanceFrom(await GetText("key", k), await GetText("credits", k));
     }

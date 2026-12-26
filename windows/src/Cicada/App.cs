@@ -48,6 +48,7 @@ sealed class Controller
     public readonly SessionStore Store = new();
     public readonly NotesEngine Notes;
     public readonly Translator Translator;
+    public LocalAsr? Asr { get; private set; }
     public readonly ListenEngine Listen;
     public readonly SpeakEngine Speak;
     public readonly WindowsVoice WindowsVoice = new();
@@ -105,7 +106,9 @@ sealed class Controller
         Ling.Changed += Changed;
         SpeakerLabels.Voices = Settings.SpeakerVoices;
         Notes = new NotesEngine(Ling, Store);
-        Translator = new Translator(Ling) { GoogleOff = Settings.GoogleOff };
+        Asr = LocalAsr.From(Settings);
+        Ling.Asr = Asr;
+        Translator = new Translator(Ling) { GoogleOff = Settings.GoogleOff, Asr = Asr };
         Translator.Changed += Changed;
         Listen = new ListenEngine(Ling, Translator, Store, Notes, Settings);
         Speak = new SpeakEngine(Ling, Translator, Store, Settings, () => Listen.Spoken,
@@ -1129,6 +1132,9 @@ sealed class Controller
     public void AIChanged()
     {
         Translator.GoogleOff = Settings.GoogleOff;
+        Asr = LocalAsr.From(Settings);
+        Ling.Asr = Asr;
+        Translator.Asr = Asr;
         Ling.KeyChanged();
         if (Ling.HasKey) _ = Ling.Check();
         Changed();

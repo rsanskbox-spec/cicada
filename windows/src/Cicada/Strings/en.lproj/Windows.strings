@@ -369,3 +369,10 @@
 "已停止记录；插好麦克风后再开始听。" = "Stopped recording. Plug the microphone back in, then start listening.";
 "听不到电脑的声音了" = "Can't hear the PC's audio anymore";
 "已停止记录；稍后再开始听，或重启电脑后再试。" = "Stopped recording. Start listening again in a moment, or restart the PC and try again.";
+"本地识别（whisper.cpp、audio.cpp）" = "Recognition on this computer (whisper.cpp, audio.cpp)";
+"在这台电脑上识别，不用联网" = "Speech is recognized on this computer; no internet needed";
+"需支持 /audio/transcriptions（whisper.cpp、audio.cpp 等）" = "Needs a server with /audio/transcriptions (whisper.cpp, audio.cpp and others)";
+"识别地址" = "Recognition address";
+"识别模型" = "Recognition model";
+"识别语言" = "Recognition language";
+"可不填，自动判断" = "Optional; the language is detected automatically";

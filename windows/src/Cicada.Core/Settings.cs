@@ -19,6 +19,10 @@ public sealed class AppSettings
     [JsonPropertyName("aiCustomOnly")] public bool AiCustomOnly { get; set; }
     [JsonPropertyName("aiCustomNotesOwn")] public bool AiCustomNotesOwn { get; set; }
     [JsonPropertyName("aiCustomNotesBase")] public string AiCustomNotesBase { get; set; } = "";
+    [JsonPropertyName("asrLocal")] public bool AsrLocal { get; set; }
+    [JsonPropertyName("asrBase")] public string AsrBase { get; set; } = "";
+    [JsonPropertyName("asrModel")] public string AsrModel { get; set; } = "";
+    [JsonPropertyName("asrLanguage")] public string AsrLanguage { get; set; } = "";
     [JsonIgnore] public bool GoogleOff => AiProvider == "custom" && AiCustomOnly;
     [JsonIgnore] public string ListenSourceValue { get; set; } = ListenSource.System;
     [JsonIgnore] public string Listens => ListenSource.Parse(ListenSourceValue);

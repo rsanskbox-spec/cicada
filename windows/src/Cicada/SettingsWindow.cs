@@ -460,7 +460,9 @@ sealed partial class SettingsWindow : Window
         }
         var later = !ling.HasKey ? L("填好 key 后可用") : reason == AICheck.Reason.Unreachable ? LF("连上 %@ 后可用", ling.ServiceName) : L("换好 key 后可用");
         var off = ling.HasKey ? L("暂不可用") : L("需要 key");
+        var localAsr = app.Settings.AsrLocal;
         var hear = !on ? (off, "off", later)
+            : localAsr ? (L("本机"), "local", app.Settings.AsrModel.Trim().Length > 0 ? app.Settings.AsrModel.Trim() : L("还没填好"))
             : ling.Hears == false ? (L("暂不可用"), "off", LF("%@ 听不了声音。", ling.HearName))
             : c.IsLing ? (uses, "ok", L("Ming 一次识别并翻译"))
             : (uses, "ok", c.HearModel + " · " + L("比 Ling 晚 1–2 秒出字"));
@@ -877,8 +879,12 @@ sealed partial class SettingsWindow : Window
         var s = app.Settings;
         var check = ling.Health;
         var state = check[AICheck.StepId.Hear];
-        var detail = c.HearModel.Length == 0 ? L("还没填好") : string.Join(" · ", new[] { ling.HearHost, c.HearModel }.Where(x => x.Length > 0));
-        Brush dot = c.HearModel.Length == 0 ? Palette.Toggle : state.Kind switch
+        var local = s.AsrLocal;
+        var configured = local ? s.AsrBase.Trim().Length > 0 && s.AsrModel.Trim().Length > 0 : c.HearModel.Length > 0;
+        var detail = local ? string.Join(" · ", new[] { s.AsrBase.Trim(), s.AsrModel.Trim() }.Where(x => x.Length > 0))
+            : c.HearModel.Length == 0 ? L("还没填好") : string.Join(" · ", new[] { ling.HearHost, c.HearModel }.Where(x => x.Length > 0));
+        if (local && detail.Length == 0) detail = L("还没填好");
+        Brush dot = !configured ? Palette.Toggle : state.Kind switch
         {
             AICheck.Kind.Ok => Palette.Success,
             AICheck.Kind.Busy => Palette.WarnIcon,
@@ -891,10 +897,28 @@ sealed partial class SettingsWindow : Window
         if (!open!.Contains("hear")) return header;
         var parts = new List<FrameworkElement>
         {
-            Line(L("要能输入音频：听对方和“我说”都用它"), Palette.Tertiary),
-            Card(null, L("模型"), null, CustomField("hear", s.AiHearModels.GetValueOrDefault("custom", ""), L("例如 qwen3-omni"))),
-            Card(null, L("地址"), null, CustomField("hearBase", s.AiCustomHearBase, L("跟上面一样"))),
+            Card(null, L("本地识别（whisper.cpp、audio.cpp）"), L("在这台电脑上识别，不用联网"), Ui.Switch(local, v =>
+            {
+                s.AsrLocal = v;
+                if (v && s.AsrBase.Trim().Length == 0) s.AsrBase = "http://127.0.0.1:8080/v1";
+                if (v && s.AsrModel.Trim().Length == 0) s.AsrModel = "whisper-1";
+                s.Save(); app.AIChanged(); Render();
+            }, L("本地识别（whisper.cpp、audio.cpp）"))),
         };
+        if (local)
+        {
+            parts.Add(Line(L("需支持 /audio/transcriptions（whisper.cpp、audio.cpp 等）"), Palette.Tertiary));
+            parts.Add(Card(null, L("识别地址"), null, CustomField("asrBase", s.AsrBase, "http://127.0.0.1:8080/v1")));
+            parts.Add(BadAddressLine(customFields["asrBase"]));
+            parts.Add(Card(null, L("识别模型"), null, CustomField("asrModel", s.AsrModel, "whisper-1")));
+            parts.Add(Card(null, L("识别语言"), null, CustomField("asrLanguage", s.AsrLanguage, L("可不填，自动判断"))));
+        }
+        else
+        {
+            parts.Add(Line(L("要能输入音频：听对方和“我说”都用它"), Palette.Tertiary));
+            parts.Add(Card(null, L("模型"), null, CustomField("hear", s.AiHearModels.GetValueOrDefault("custom", ""), L("例如 qwen3-omni"))));
+            parts.Add(Card(null, L("地址"), null, CustomField("hearBase", s.AiCustomHearBase, L("跟上面一样"))));
+        }
         if (check.Failure is { Step: AICheck.StepId.Hear } && check.Message(ling.ServiceLabel, ling.HearHost, c.TextModel, ling.HearName) is { } why)
             parts.Add(Line(why, Palette.Danger));
         parts.Add(Card(null, "", null, SaveButton()));
@@ -976,6 +1000,9 @@ sealed partial class SettingsWindow : Window
             s.AiCustomVoiceBase = F("voiceBase", s.AiCustomVoiceBase);
             s.AiCustomHearBase = F("hearBase", s.AiCustomHearBase);
             s.AiCustomNotesBase = F("notesBase", s.AiCustomNotesBase);
+            if (customFields.TryGetValue("asrBase", out var asrBaseBox)) s.AsrBase = asrBaseBox.Text.Trim();
+            if (customFields.TryGetValue("asrModel", out var asrModelBox)) s.AsrModel = asrModelBox.Text.Trim();
+            if (customFields.TryGetValue("asrLanguage", out var asrLanguageBox)) s.AsrLanguage = asrLanguageBox.Text.Trim();
             if (customFields.TryGetValue("notesModel", out var nm))
             {
                 if (nm.Text.Trim().Length > 0) s.AiModels["custom.notes"] = nm.Text.Trim(); else s.AiModels.Remove("custom.notes");
