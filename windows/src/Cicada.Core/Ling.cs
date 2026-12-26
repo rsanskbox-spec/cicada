@@ -169,8 +169,14 @@ public sealed class LingClient
     {
         var c = Config;
         var k = key.Read();
-        if (k is null && c.Provider.Id == "custom" && c.Base is { } b && AIProvider.IsNearby(b)) return "";
+        if (c.Provider.Id == "custom" && c.Base is { } b && AIProvider.IsNearby(b) && (k is null || k.Any(ch => ch < 0x20 || ch > 0x7e))) return "";
         return k;
+    }
+
+    static void Auth(HttpRequestMessage req, string k)
+    {
+        if (k.Length > 0 && k.All(ch => ch is >= (char)0x20 and <= (char)0x7e))
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", k);
     }
 
     public bool HasKey => CurrentKey() is not null;
@@ -278,11 +284,11 @@ public sealed class LingClient
             else if (c.Provider.Id == "custom")
             {
                 const string ask = "Reply with the JSON object {\"ok\": true}.";
-                try { await Chat(ask, "Reply.", Priority.Speak, json: true, maxTokens: 20, timeout: 30, jsonFallback: false); }
+                try { await Chat(ask, "Reply.", Priority.Speak, json: true, maxTokens: 120, timeout: 30, jsonFallback: false); }
                 catch (LingException e) when (e.Failure == LingException.Kind.Http)
                 {
                     string? said = null;
-                    try { said = await Chat(ask, "Reply.", Priority.Speak, maxTokens: 20, timeout: 30); } catch (LingException) { }
+                    try { said = await Chat(ask, "Reply.", Priority.Speak, maxTokens: 120, timeout: 30); } catch (LingException) { }
                     if (!AnswersJSON(said)) r.Fail(AICheck.StepId.Text, AICheck.Reason.NoJSON, e.Status);
                 }
             }
@@ -453,7 +459,7 @@ public sealed class LingClient
         try
         {
             using var req = new HttpRequestMessage(HttpMethod.Get, new Uri(new Uri(b), path));
-            if (k.Length > 0) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", k);
+            if (k.Length > 0) Auth(req, k);
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             using var res = await http.SendAsync(req, cts.Token);
             return res.StatusCode == HttpStatusCode.OK ? await res.Content.ReadAsStringAsync(cts.Token) : null;
@@ -635,7 +641,7 @@ public sealed class LingClient
         {
             Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"),
         };
-        if (k.Length > 0) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", k);
+        if (k.Length > 0) Auth(req, k);
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         var idle = TimeSpan.FromSeconds(SpeechIdle * (reference is not null && c.IsLing ? 1.5 : 1));
         cts.CancelAfter(idle);
@@ -801,7 +807,7 @@ public sealed class LingClient
         {
             Content = new StringContent(payload, Encoding.UTF8, "application/json"),
         };
-        if (k.Length > 0) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", k);
+        if (k.Length > 0) Auth(req, k);
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         cts.CancelAfter(TimeSpan.FromSeconds(timeout));
         HttpResponseMessage res;
@@ -809,7 +815,7 @@ public sealed class LingClient
         catch (OperationCanceledException) when (!cancel.IsCancellationRequested) { throw new LingException(LingException.Kind.Timeout); }
         catch (HttpRequestException e)
         {
-            Log.Debug($"ling: network error {e.HttpRequestError}");
+            Log.Debug($"ling: network error {e.HttpRequestError} {url} {e.Message} inner={e.InnerException?.GetType().Name}: {e.InnerException?.Message}");
             throw new LingException(LingException.Kind.Network);
         }
         using (res)
