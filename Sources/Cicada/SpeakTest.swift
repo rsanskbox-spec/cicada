@@ -237,6 +237,7 @@ final class SpeakTester: ObservableObject {
         case "fr": "Finalisons le plan mercredi prochain, puis refaisons une revue."
         case "de": "Lass uns den Plan nächsten Mittwoch festlegen und dann noch einmal prüfen."
         case "pt": "Vamos fechar o plano na próxima quarta e depois fazer outra revisão."
+        case "ru": "Давайте утвердим план в следующую среду, а потом ещё раз всё проверим."
         default: "Let's finalize the plan next Wednesday, then set up another review."
         }
     }

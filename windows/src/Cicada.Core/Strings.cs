@@ -19,8 +19,8 @@ public static class Strings
     {
         var ui = language ?? CultureInfo.CurrentUICulture.Name;
         var head = ui.Split('-')[0];
-        Language = head is "en" or "ja" or "ko" ? head : "zh-Hans";
-        Culture = CultureInfo.GetCultureInfo(Language switch { "en" => "en-US", "ja" => "ja-JP", "ko" => "ko-KR", _ => "zh-CN" });
+        Language = head is "en" or "ja" or "ko" or "ru" ? head : "zh-Hans";
+        Culture = CultureInfo.GetCultureInfo(Language switch { "en" => "en-US", "ja" => "ja-JP", "ko" => "ko-KR", "ru" => "ru-RU", _ => "zh-CN" });
         table = [];
         foreach (var name in new[] { "Localizable.strings", "Windows.strings" })
         {
@@ -30,8 +30,19 @@ public static class Strings
         plurals = read($"{Language}.lproj/Localizable.stringsdict") is { } dict ? ParsePlurals(dict) : [];
     }
 
-    static string Category(object? n) =>
-        Language == "en" && n is IConvertible c && c.ToDouble(CultureInfo.InvariantCulture) == 1 ? "one" : "other";
+    static string Category(object? n)
+    {
+        var d = n is IConvertible c ? c.ToDouble(CultureInfo.InvariantCulture) : 0;
+        if (Language == "en") return d == 1 ? "one" : "other";
+        if (Language == "ru")
+        {
+            if (d != Math.Truncate(d)) return "other";
+            var i = (long)Math.Abs(d);
+            if (i % 100 is >= 11 and <= 14) return "many";
+            return (i % 10) switch { 1 => "one", 2 or 3 or 4 => "few", _ => "many" };
+        }
+        return "other";
+    }
 
     public static string L(string key) => table.TryGetValue(key, out var v) && v.Length > 0 ? v : key;
 

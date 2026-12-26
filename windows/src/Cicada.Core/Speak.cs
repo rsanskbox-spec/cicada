@@ -25,7 +25,7 @@ public static class VoiceCatalog
 
     public static string Key(string code) { var b = code.Split('-')[0]; return b.Length == 0 ? "en" : b; }
 
-    public static string? MingLanguage(string code) => Key(code) is "ja" or "ko" or "de" or "fr" or "es" ? Key(code) : null;
+    public static string? MingLanguage(string code) => Key(code) is "ja" or "ko" or "de" or "fr" or "es" or "ru" ? Key(code) : null;
 
     public static IReadOnlyList<VoiceOption> Cloud(string language, AIConfig config) =>
         config.IsLing ? Ming(language) : config.Voices.Select(v => new VoiceOption(CloudPrefix + v.Id, v.Id, v.Gender)).ToList();
@@ -34,7 +34,7 @@ public static class VoiceCatalog
     {
         "en" => [new("ming:US_Emma", "Emma", "女 · 美式 · 自然对话"), new("ming:UK_George", "George", "男 · 英式 · 稳重"), new("ming:UK_Charlotte", "Charlotte", "女 · 英式 · 平稳")],
         "zh" => [new("ming:灵小雅", "小雅", "女 · 清亮 · 播报"), new("ming:灵小棠", "小棠", "女 · 温和 · 沉稳"), new("ming:灵小锋", "小锋", "男 · 温暖 · 亲切"), new("ming:灵卓然", "卓然", "男 · 沉着 · 清楚")],
-        "ja" or "ko" or "de" or "fr" or "es" => [new("ming:US_Emma", "Emma", "女 · Ming"), new("ming:UK_George", "George", "男 · Ming")],
+        "ja" or "ko" or "de" or "fr" or "es" or "ru" => [new("ming:US_Emma", "Emma", "女 · Ming"), new("ming:UK_George", "George", "男 · Ming")],
         _ => [],
     };
 
@@ -59,6 +59,7 @@ public static class VoiceCatalog
         "fr" => "Merci à tous. Regardons ensemble le calendrier de lancement.",
         "de" => "Danke an alle. Schauen wir uns den Zeitplan für den Start an.",
         "pt" => "Obrigado a todos. Vamos ver o cronograma de lançamento.",
+        "ru" => "Спасибо всем. Давайте посмотрим план запуска.",
         _ => "Thanks everyone. Let's look at the launch timeline and decide who owns the microphone tests.",
     };
 }

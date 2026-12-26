@@ -29,6 +29,7 @@ enum VoiceCatalog {
     static let languages: [(key: String, title: String)] = [
         ("en", "English"), ("zh", "中文"), ("ja", "日本語"), ("ko", "한국어"),
         ("es", "Español"), ("fr", "Français"), ("de", "Deutsch"), ("pt", "Português"),
+        ("ru", "Русский"),
     ]
 
     static func key(for code: String) -> String {
@@ -38,7 +39,7 @@ enum VoiceCatalog {
 
     static func mingLanguage(for code: String) -> String? {
         let k = key(for: code)
-        return ["ja", "ko", "de", "fr", "es"].contains(k) ? k : nil
+        return ["ja", "ko", "de", "fr", "es", "ru"].contains(k) ? k : nil
     }
 
     static func ming(for language: String) -> [VoiceOption] {
@@ -52,7 +53,7 @@ enum VoiceCatalog {
         case "zh":
             return [v("灵小雅", "小雅", [L("女"), L("清亮"), L("播报")]), v("灵小棠", "小棠", [L("女"), L("温和"), L("沉稳")]),
                     v("灵小锋", "小锋", [L("男"), L("温暖"), L("亲切")]), v("灵卓然", "卓然", [L("男"), L("沉着"), L("清楚")])]
-        case "ja", "ko", "de", "fr", "es":
+        case "ja", "ko", "de", "fr", "es", "ru":
             return [v("US_Emma", "Emma", [L("女"), "Ming"]), v("UK_George", "George", [L("男"), "Ming"])]
         default:
             return []
@@ -103,6 +104,7 @@ enum VoiceCatalog {
         case "fr": "Merci à tous. Regardons ensemble le calendrier de lancement."
         case "de": "Danke an alle. Schauen wir uns den Zeitplan für den Start an."
         case "pt": "Obrigado a todos. Vamos ver o cronograma de lançamento."
+        case "ru": "Спасибо всем. Давайте посмотрим план запуска."
         default: "Thanks everyone. Let's look at the launch timeline and decide who owns the microphone tests."
         }
     }
